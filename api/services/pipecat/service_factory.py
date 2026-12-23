@@ -75,6 +75,9 @@ from pipecat.services.openrouter.llm import OpenRouterLLMService, OpenRouterLLMS
 from pipecat.services.rime.tts import RimeTTSService, RimeTTSSettings
 from pipecat.services.sarvam.llm import SarvamLLMService, SarvamLLMSettings
 from pipecat.services.sarvam.stt import SarvamSTTService, SarvamSTTSettings
+from pipecat.services.sarvam.tts import (
+    TTS_MODEL_CONFIGS as SARVAM_TTS_MODEL_CONFIGS,
+)
 from pipecat.services.sarvam.tts import SarvamTTSService, SarvamTTSSettings
 from pipecat.services.smallest.stt import SmallestSTTService, SmallestSTTSettings
 from pipecat.services.smallest.tts import SmallestTTSService, SmallestTTSSettings
@@ -693,9 +696,14 @@ def create_tts_service(
         language = getattr(user_config.tts, "language", None)
         pipecat_language = language_mapping.get(language, Language.HI)
 
+        # Blank voice falls back to the model's own default speaker: voice
+        # names are model-specific (v4-flash uses personas like shubh_enhi_ads).
+        model_config = SARVAM_TTS_MODEL_CONFIGS.get(
+            user_config.tts.model, SARVAM_TTS_MODEL_CONFIGS["bulbul:v2"]
+        )
         voice = (
             getattr(user_config.tts, "voice", None) or ""
-        ).strip().lower() or "anushka"
+        ).strip().lower() or model_config.default_speaker
         speed = getattr(user_config.tts, "speed", None)
         settings_kwargs = {
             "model": user_config.tts.model,

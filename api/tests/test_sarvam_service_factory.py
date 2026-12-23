@@ -205,3 +205,80 @@ class TestSarvamTTSServiceFactory:
 
         kwargs = mock_service.call_args.kwargs
         assert kwargs["settings"].voice == "anushka"
+
+    def test_sarvam_tts_voice_schema_lists_v4_flash_personas(self):
+        props = SarvamTTSConfiguration.model_json_schema()["properties"]
+        assert "bulbul:v4-flash" in props["model"]["examples"]
+        v4_voices = props["voice"]["model_options"]["bulbul:v4-flash"]
+        assert "shubh_enhi_ads" in v4_voices
+        assert "vijay_ta_narration" in v4_voices
+        assert "shubh" not in v4_voices
+
+    def test_create_sarvam_tts_service_with_v4_flash_tamil_voice(self):
+        user_config = SimpleNamespace(
+            tts=SimpleNamespace(
+                provider=ServiceProviders.SARVAM.value,
+                api_key="test-key",
+                model="bulbul:v4-flash",
+                voice="vijay_ta_narration",
+                language="ta-IN",
+                speed=1.0,
+            )
+        )
+        audio_config = AudioConfig(
+            transport_in_sample_rate=8000, transport_out_sample_rate=8000
+        )
+
+        with patch(
+            "api.services.pipecat.service_factory.SarvamTTSService"
+        ) as mock_service:
+            create_tts_service(user_config, audio_config)
+
+        kwargs = mock_service.call_args.kwargs
+        assert kwargs["settings"].model == "bulbul:v4-flash"
+        assert kwargs["settings"].voice == "vijay_ta_narration"
+        assert kwargs["settings"].language == Language.TA
+
+    def test_create_sarvam_tts_service_v4_flash_blank_voice_uses_model_default(self):
+        user_config = SimpleNamespace(
+            tts=SimpleNamespace(
+                provider=ServiceProviders.SARVAM.value,
+                api_key="test-key",
+                model="bulbul:v4-flash",
+                voice="",
+                language="en-IN",
+                speed=1.0,
+            )
+        )
+        audio_config = AudioConfig(
+            transport_in_sample_rate=8000, transport_out_sample_rate=8000
+        )
+
+        with patch(
+            "api.services.pipecat.service_factory.SarvamTTSService"
+        ) as mock_service:
+            create_tts_service(user_config, audio_config)
+
+        assert mock_service.call_args.kwargs["settings"].voice == "shubh_enhi_ads"
+
+    def test_real_sarvam_tts_service_builds_for_v4_flash(self):
+        from pipecat.services.sarvam.tts import SarvamTTSService as RealSarvamTTSService
+
+        user_config = SimpleNamespace(
+            tts=SimpleNamespace(
+                provider=ServiceProviders.SARVAM.value,
+                api_key="test-key",
+                model="bulbul:v4-flash",
+                voice="gokul_ta_narration",
+                language="ta-IN",
+                speed=1.1,
+            )
+        )
+        audio_config = AudioConfig(
+            transport_in_sample_rate=8000, transport_out_sample_rate=8000
+        )
+
+        service = create_tts_service(user_config, audio_config)
+
+        assert isinstance(service, RealSarvamTTSService)
+        assert "model=bulbul:v4-flash" in service._websocket_url
